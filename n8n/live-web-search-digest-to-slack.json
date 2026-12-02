@@ -1,0 +1,178 @@
+{
+  "name": "Live web search digest to Slack (SpecStream)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Live web search digest in Slack\n\nEvery morning at 8 this workflow searches the live web with SpecStream for each question in **Your questions** and posts the answer and its top sources to Slack.\n\nEach search is a fast search: $1 per 1,000. Add a **Bearer Auth** credential named SpecStream with your key from Agents & API at specstream.ai/workspace.",
+        "height": 280,
+        "width": 620,
+        "color": 7
+      },
+      "id": "6f947772-7287-5bd2-b9a8-1124cebd8d6f",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "89d12a4a-31a3-5978-8411-84a6c4edc503",
+      "name": "Every morning at 8",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per question. Edit the list.\nreturn [\n  'What did OpenAI, Anthropic and Google announce this week?',\n  'New SEC enforcement actions against crypto companies this month',\n].map((q) => ({ json: { q } }));"
+      },
+      "id": "0594e563-9a7a-5227-b437-6033b7a493d7",
+      "name": "Your questions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.specstream.ai/v1/web-search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            },
+            {
+              "name": "speed",
+              "value": "fast"
+            }
+          ]
+        }
+      },
+      "id": "4809029d-505a-5820-8137-36813b47b792",
+      "name": "Search the live web",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "SpecStream"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One message: each question, its answer if there is one, and its top 3 sources.\nconst questions = $('Your questions').all().map((item) => item.json.q);\nconst blocks = $input.all().map((item, i) => {\n  const data = item.json.data || {};\n  const answer = data.answer && data.answer.value ? `\\n> ${data.answer.value}` : '';\n  const sources = (data.sources || []).slice(0, 3).map((s) => `\u2022 <${s.url}|${s.title || s.site}>`).join('\\n');\n  return `*${questions[i]}*${answer}\\n${sources}`;\n});\nreturn [{ json: { text: blocks.join('\\n\\n') } }];"
+      },
+      "id": "aa9ed103-5e49-5389-a41a-50aaae60ac54",
+      "name": "Write the Slack message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "4610b5cc-706e-5ba8-b317-5445fbcfb50d",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning at 8": {
+      "main": [
+        [
+          {
+            "node": "Your questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your questions": {
+      "main": [
+        [
+          {
+            "node": "Search the live web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search the live web": {
+      "main": [
+        [
+          {
+            "node": "Write the Slack message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the Slack message": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

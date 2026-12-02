@@ -1,0 +1,206 @@
+{
+  "name": "Weekly new list rows to Slack (SpecStream)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## New rows of a SpecStream list, every Monday\n\nEvery Monday at 9 this workflow asks a SpecStream list for the rows your account has not had yet and posts them to Slack. Change **page** in **Your list** to any list on specstream.ai/data: /data/funded-startups (SEC Form D), /data/fda-warning-letters, /data/layoffs (WARN notices), /data/commercial-permits, /data/sanctions.\n\nA row costs 5\u00a2 the first time your account takes it, and **max_cents** caps each run. Rows you already had come again free.",
+        "height": 300,
+        "width": 640,
+        "color": 7
+      },
+      "id": "ea6873f6-838a-569c-96f9-a2243a34ab1a",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "b36ce5f4-2b33-54ba-9018-ebf620db96f6",
+      "name": "Every Monday at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f18b0761-0f6d-54d5-94d6-bd005cb4ef99",
+              "name": "page",
+              "type": "string",
+              "value": "/data/funded-startups"
+            },
+            {
+              "id": "8ce05254-bc1b-5ac2-a899-4cda8890568b",
+              "name": "max_cents",
+              "type": "number",
+              "value": 500
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5da2a2e-ce96-5472-8236-72ea2e1e5532",
+      "name": "Your list",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.specstream.ai/v1/data/lists/rows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "page",
+              "value": "={{ $json.page }}"
+            },
+            {
+              "name": "new_only",
+              "value": "true"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "max_cents",
+              "value": "={{ $json.max_cents }}"
+            }
+          ]
+        }
+      },
+      "id": "b55460c6-0a37-5ae9-9d15-2158a05a2d68",
+      "name": "New rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "SpecStream"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One line per new row: its first three columns and its source.\nconst reply = $input.first().json;\nconst rows = (reply.rows || []).map((row) => Array.isArray(row) ? Object.fromEntries(reply.columns.map((c, i) => [c, row[i]])) : row);\nif (!rows.length) return [];\nconst shown = reply.columns.filter((c) => c !== 'Source').slice(0, 3);\nconst lines = rows.slice(0, 40).map((row) => `\u2022 ${shown.map((c) => row[c]).filter(Boolean).join(' \u00b7 ')}${row.Source ? ` <${row.Source}|source>` : ''}`);\nconst more = rows.length > 40 ? `\\n\u2026and ${rows.length - 40} more` : '';\nreturn [{ json: { text: `*${reply.title}*: ${rows.length} new\\n${lines.join('\\n')}${more}` } }];"
+      },
+      "id": "f277df38-eb6a-571f-8a88-9823793ae610",
+      "name": "Write the Slack message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "8ca25c28-762d-5c2a-bc3a-84e0655ed3a6",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday at 9": {
+      "main": [
+        [
+          {
+            "node": "Your list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your list": {
+      "main": [
+        [
+          {
+            "node": "New rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New rows": {
+      "main": [
+        [
+          {
+            "node": "Write the Slack message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the Slack message": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

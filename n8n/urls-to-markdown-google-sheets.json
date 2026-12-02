@@ -1,0 +1,202 @@
+{
+  "name": "URLs to Markdown in Google Sheets (SpecStream)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Page text as Markdown, from a sheet of URLs\n\nReads the URLs in column **URL** of your sheet, reads each page's main text with the SpecStream Extract API (20 pages a call) and appends one row per page to a second tab: URL, status, title, published date and the text.\n\n$0.80 per 1,000 pages. A page with no text is free.",
+        "height": 280,
+        "width": 620,
+        "color": 7
+      },
+      "id": "f0da741b-424f-5aab-ac9a-3a2d0cf1d0c3",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -340
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f3f8ad6b-da0d-5f3d-a23a-9786a6f53659",
+      "name": "Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "29fe8be3-9d1e-5414-8f79-926ca5c9c80d",
+      "name": "Read the URLs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The Extract API takes 1 to 20 URLs a call.\nconst urls = $input.all().map((item) => item.json.URL).filter((u) => /^https?:\\/\\//.test(u || ''));\nconst batches = [];\nfor (let i = 0; i < urls.length; i += 20) batches.push({ json: { urls: urls.slice(i, i + 20) } });\nreturn batches;"
+      },
+      "id": "97bef81e-ad3d-5024-9669-804ea6093e5b",
+      "name": "Batches of 20",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.specstream.ai/v1/extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: $json.urls, format: 'markdown' }) }}"
+      },
+      "id": "ba198420-3411-5dce-8471-4a43234d102d",
+      "name": "Read the pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "SpecStream"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sheets holds at most 50,000 characters a cell.\nconst rows = [];\nfor (const item of $input.all()) {\n  for (const page of (item.json.data || {}).results || []) {\n    rows.push({ json: { URL: page.url, Status: page.status, Title: page.title || '', Published: page.published || '', Text: (page.text || '').slice(0, 49000) } });\n  }\n}\nreturn rows;"
+      },
+      "id": "f6ae11e3-3d33-5831-8ed5-c8df9efd69bb",
+      "name": "One row per page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "0ab9c856-704d-57b7-9532-5ecf0ed40288",
+      "name": "Add to the pages tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run": {
+      "main": [
+        [
+          {
+            "node": "Read the URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the URLs": {
+      "main": [
+        [
+          {
+            "node": "Batches of 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batches of 20": {
+      "main": [
+        [
+          {
+            "node": "Read the pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the pages": {
+      "main": [
+        [
+          {
+            "node": "One row per page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One row per page": {
+      "main": [
+        [
+          {
+            "node": "Add to the pages tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
